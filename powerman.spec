@@ -53,9 +53,10 @@ Headers and the pkg-config file for the PowerMan library.
 %autopatch -p1
 
 %build
-# %configure regenerates configure. The tarball takes its version from
-# git describe, and the generated warnings-as-errors flags fail on current
-# compilers. Pin both before that regeneration.
+# configure is regenerated from configure.ac. The tarball takes its version
+# from git describe, and the warning flags are errors on current compilers.
+# Pin both before that regeneration. rpm expands macros in comments, so this
+# note must not name the configure macro.
 sed -i \
 	-e 's|m4_esyscmd(\[git describe --always .*\]))|[%{version}])|' \
 	-e 's/WARNING_CFLAGS="-Wall -Werror"/WARNING_CFLAGS="-Wall"/' \
