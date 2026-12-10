@@ -1,118 +1,112 @@
 %define	major 0
-%define libname	%mklibname powerman  %{major}
-%define devname %mklibname -d powerman
+%define	libname	%mklibname powerman %{major}
+%define	devname	%mklibname -d powerman
 
 Summary:	Power to the Cluster
 Name:		powerman
-Version:	2.3.26
-Release:	2
+Version:	2.4.4
+Release:	1
 Group:		System/Servers
 License:	GPLv2+
 Url:		https://github.com/chaos/powerman
-Source0:	https://github.com/chaos/%{name}/releases/download/%{version}/%{name}-%{version}.tar.gz
-Patch0:		powerman-2.3.26-var_run-to-run.patch
+Source0:	https://github.com/chaos/%{name}/releases/download/v%{version}/%{name}-%{version}.tar.gz
+Source1:	powerman.sysusers
+Patch0:		powerman-2.4.4-c23.patch
 
 BuildRequires:	autoconf
 BuildRequires:	automake
-BuildRequires:	libtool-base
 BuildRequires:	slibtool
 BuildRequires:	make
-BuildRequires:  git
 BuildRequires:	bison
 BuildRequires:	flex
-BuildRequires:	genders-devel
-BuildRequires:	net-snmp
-BuildRequires:	readline-devel
-BuildRequires:	tcp_wrappers-devel
 BuildRequires:	pkgconfig(libcurl)
-BuildRequires:	pkgconfig(ncurses)
-BuildRequires:  pkgconfig(systemd)
-Requires(post,preun,pre,postun): rpm-helper
-Requires(post):	systemd
+BuildRequires:	pkgconfig(jansson)
+BuildRequires:	pkgconfig(netsnmp)
+BuildRequires:	pkgconfig(systemd)
+BuildRequires:	genders-devel
+BuildRequires:	tcp_wrappers-devel
+Requires:	%{libname} = %{EVRD}
 
 %description
-PowerMan is a tool for manipulating remote power control (RPC) devices from a 
-central location. Several RPC varieties are supported natively by PowerMan and 
+PowerMan is a tool for manipulating remote power control (RPC) devices from a
+central location. Several RPC varieties are supported natively by PowerMan and
 Expect-like configurability simplifies the addition of new devices.
 
 %package -n	%{libname}
 Summary:	PowerMan library
-Group:          System/Libraries
+Group:		System/Libraries
 
 %description -n	%{libname}
-PowerMan is a tool for manipulating remote power control (RPC) devices from a 
-central location. Several RPC varieties are supported natively by PowerMan and 
-Expect-like configurability simplifies the addition of new devices.
+Shared library for PowerMan clients.
 
 %package -n	%{devname}
-Summary:	Development library and header files for the PowerMan library
+Summary:	Development files for the PowerMan library
 Group:		Development/C
-Provides:	%{name}-devel = %{version}-%{release}
-Requires:	%{libname} = %{version}-%{release}
+Provides:	%{name}-devel = %{EVRD}
+Requires:	%{libname} = %{EVRD}
 
 %description -n	%{devname}
-This package contains the development genders library and its header files.
+Headers and the pkg-config file for the PowerMan library.
 
 %prep
 %setup -q
+%autopatch -p1
 
 %build
-autoreconf -i
+# %configure regenerates configure. The tarball takes its version from
+# git describe, and the generated warnings-as-errors flags fail on current
+# compilers. Pin both before that regeneration.
+sed -i \
+	-e 's|m4_esyscmd(\[git describe --always .*\]))|[%{version}])|' \
+	-e 's/WARNING_CFLAGS="-Wall -Werror"/WARNING_CFLAGS="-Wall"/' \
+	-e 's/WARNING_CFLAGS="-Wall -Werror -Wno-unknown-warning-option -Wno-error=unknown-warning-option"/WARNING_CFLAGS="-Wall"/' \
+	configure.ac
+sed -i '/\[Service\]/a RuntimeDirectory=powerman' etc/powerman.service.in
+# Bundled GNU libtool macros plus slibtool's stub ltmain.sh make libtool
+# exit 0 without compiling. Keep slibtool's macros only.
+rm -f config/libtool.m4 config/ltoptions.m4 config/ltsugar.m4 \
+	config/ltversion.m4 config/lt~obsolete.m4 config/ltmain.sh
+export ACLOCAL_PATH=/usr/share/slibtool
 %configure \
+	--disable-maintainer-mode \
 	--disable-static \
-	--with-snmppower \
-	--with-httppower \
-	--with-genders \
-	--with-ncurses \
+	--with-systemdsystemunitdir=%{_unitdir} \
 	--with-user=powerman \
-	--with-systemdsystemunitdir=%{_unitdir}
-
+	--with-group=powerman \
+	--with-genders \
+	--with-tcp-wrappers
 %make_build
 
 %install
 %make_install
-
-find %{buildroot} -name "*.la" -delete
-
-# get rid of execute bit on powerman script files to fix rpmlint errror
-chmod -x %{buildroot}%{_sysconfdir}/%{name}/*
-
-# don't package this for now
+find %{buildroot} -name '*.la' -delete
 rm -rf %{buildroot}%{_libdir}/stonith
-
-%pre
-%_pre_useradd powerman /var/empty /bin/sh
-
-%postun
-%_postun_userdel powerman
-
-%post
-%_tmpfilescreate %{name}
-%_post_service powerman
-
-%preun
-%_preun_service powerman
+rm -rf %{buildroot}%{_localstatedir}/run
+chmod -x %{buildroot}%{_sysconfdir}/%{name}/* || :
+install -D -m 644 %{SOURCE1} %{buildroot}%{_sysusersdir}/powerman.conf
 
 %files
-%doc ChangeLog DISCLAIMER COPYING NEWS TODO
-%{_initrddir}/%{name}
+%doc COPYING DISCLAIMER NEWS.md README.md
 %{_bindir}/pm
 %{_bindir}/powerman
 %{_sbindir}/httppower
 %{_sbindir}/plmpower
 %{_sbindir}/powermand
+%{_sbindir}/redfishpower
 %{_sbindir}/snmppower
-%{_sbindir}/vpcd
-%dir %{_sysconfdir}/%{name}/
+%{_unitdir}/powerman.service
+%{_sysusersdir}/powerman.conf
+%dir %{_sysconfdir}/%{name}
 %config(noreplace) %{_sysconfdir}/%{name}/*
-%{_mandir}/man*/*
-%attr(0755,powerman,powerman) %dir /var/run/%{name}
+%{_mandir}/man1/*
+%{_mandir}/man5/*
+%{_mandir}/man8/*
 
 %files -n %{libname}
 %{_libdir}/libpowerman.so.%{major}*
 
 %files -n %{devname}
-%{_includedir}/*
-%{_libdir}/*.so
-%{_libdir}/pkgconfig/*.pc
-
+%{_includedir}/libpowerman.h
+%{_libdir}/libpowerman.so
+%{_libdir}/pkgconfig/libpowerman.pc
+%{_mandir}/man3/*

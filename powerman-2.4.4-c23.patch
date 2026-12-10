@@ -1,0 +1,86 @@
+--- a/src/powerman/parse_tab.y	2024-04-11 23:45:47.000000000 +0200
++++ b/src/powerman/parse_tab.y	2026-12-10 05:51:22.723603873 +0100
+@@ -102,7 +102,7 @@
+ static void _doubletotv(struct timeval *tv, double val);
+ 
+ extern int yylex();
+-void yyerror();
++void yyerror(const char *msg);
+ 
+ 
+ static List device_specs = NULL;      /* list of Spec's */
+@@ -836,9 +836,9 @@
+     err(false, "warning: %s: %s::%d", msg, scanner_file(), scanner_line());
+ }
+ 
+-void yyerror()
++void yyerror(const char *msg)
+ {
+-    _errormsg("parse error");
++    _errormsg(msg ? (char *)msg : "parse error");
+ }
+ 
+ /*
+--- a/src/powerman/parse_tab.c	2024-04-13 03:25:53.000000000 +0200
++++ b/src/powerman/parse_tab.c	2026-12-10 05:51:22.714643683 +0100
+@@ -162,7 +162,7 @@
+ static void _doubletotv(struct timeval *tv, double val);
+ 
+ extern int yylex();
+-void yyerror();
++void yyerror(const char *msg);
+ 
+ 
+ static List device_specs = NULL;      /* list of Spec's */
+@@ -2729,9 +2729,9 @@
+     err(false, "warning: %s: %s::%d", msg, scanner_file(), scanner_line());
+ }
+ 
+-void yyerror()
++void yyerror(const char *msg)
+ {
+-    _errormsg("parse error");
++    _errormsg(msg ? (char *)msg : "parse error");
+ }
+ 
+ /*
+--- a/src/powerman/parse_lex.l	2024-04-11 23:45:47.000000000 +0200
++++ b/src/powerman/parse_lex.l	2026-12-10 05:51:22.707603720 +0100
+@@ -27,7 +27,7 @@
+ #include "xmalloc.h"
+ #include "error.h"
+ #include "parse_util.h"
+-extern void yyerror();
++extern void yyerror(const char *msg);
+ 
+ #define YY_NO_INPUT /* silence compiler warnings about unused input() */
+ #define MAX_INCLUDE_DEPTH 10
+@@ -109,7 +109,7 @@
+         *string_buf_ptr++ = '\v';
+     }
+     "\n" {
+-        yyerror();
++        yyerror("parse error");
+     }
+     \\[0-9][0-9][0-9] {
+         *string_buf_ptr++ = strtol(&yytext[1], NULL, 8);
+--- a/src/powerman/parse_lex.c	2024-04-13 03:25:53.000000000 +0200
++++ b/src/powerman/parse_lex.c	2026-12-10 05:51:22.715603797 +0100
+@@ -648,7 +648,7 @@
+ #include "xmalloc.h"
+ #include "error.h"
+ #include "parse_util.h"
+-extern void yyerror();
++extern void yyerror(const char *msg);
+ 
+ #define YY_NO_INPUT /* silence compiler warnings about unused input() */
+ #define MAX_INCLUDE_DEPTH 10
+@@ -1063,7 +1063,7 @@
+ YY_RULE_SETUP
+ #line 112 "parse_lex.l"
+ {
+-        yyerror();
++        yyerror("parse error");
+     }
+ 	YY_BREAK
+ case 17:
